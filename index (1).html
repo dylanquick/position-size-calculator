@@ -1,0 +1,665 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>Position Size Calculator</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+
+      :root {
+        --bg: #0a0d12;
+        --panel: #11151d;
+        --panel-2: #161c27;
+        --line: #232b3a;
+        --line-soft: #1b2230;
+        --text: #e9edf4;
+        --muted: #8d97ab;
+        --faint: #5f6a7f;
+        --green: #35c26e;
+        --green-dim: #123524;
+        --red: #f0685e;
+        --amber: #f2b13c;
+        --amber-dim: #3a2c10;
+        --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+        --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--sans);
+        font-size: 16px;
+        line-height: 1.45;
+      }
+      .wrap { max-width: 1080px; margin: 0 auto; padding: 20px 16px 48px; }
+
+      /* ---------- header ---------- */
+      header.top {
+        display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+        gap: 12px; padding: 8px 0 18px; border-bottom: 1px solid var(--line-soft); margin-bottom: 22px;
+      }
+      header.top h1 { font-size: 1.55rem; line-height: 1.15; margin: 0 0 4px; font-weight: 700; letter-spacing: -0.01em; }
+      header.top p { margin: 0; color: var(--muted); font-size: 0.92rem; max-width: 52ch; }
+      .companion {
+        display: inline-flex; align-items: center; gap: 8px; min-height: 2.25rem;
+        padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px;
+        color: var(--text); text-decoration: none; font-size: 0.85rem; font-weight: 500;
+        background: var(--panel); white-space: nowrap;
+      }
+      .companion:hover { border-color: var(--green); color: var(--green); }
+      .companion .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); flex: none; }
+
+      /* ---------- layout ---------- */
+      .grid { display: grid; grid-template-columns: 400px 1fr; gap: 20px; align-items: start; }
+      .grid > * { min-width: 0; }
+      @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+      @media (max-width: 480px) {
+        .card { padding: 16px; }
+        table.sweep, .levels { font-size: 0.83rem; }
+        table.sweep th, table.sweep td, .levels th, .levels td { padding: 7px 4px; }
+        .stats { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+      }
+
+      .card {
+        background: var(--panel); border: 1px solid var(--line-soft); border-radius: 14px;
+        padding: 20px;
+      }
+      .card + .card { margin-top: 20px; }
+      .card h2 {
+        font-size: 0.78rem; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase;
+        color: var(--faint); margin: 0 0 16px;
+      }
+
+      /* ---------- form ---------- */
+      .field { margin-bottom: 16px; }
+      .field:last-child { margin-bottom: 0; }
+      label.flabel { display: block; font-size: 0.86rem; font-weight: 500; margin-bottom: 6px; }
+      .hint { font-size: 0.78rem; color: var(--faint); margin-top: 5px; }
+      .hint b { color: var(--muted); font-weight: 500; }
+      input[type="number"], select {
+        width: 100%; background: var(--panel-2); border: 1px solid var(--line); border-radius: 9px;
+        color: var(--text); font-family: var(--mono); font-size: 1rem; padding: 8px 12px;
+        appearance: textfield; -moz-appearance: textfield;
+      }
+      input[type="number"]::-webkit-outer-spin-button,
+      input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+      input[type="number"]:focus, select:focus { outline: 2px solid var(--green); outline-offset: 0; border-color: transparent; }
+      select { font-family: var(--sans); cursor: pointer; }
+      .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+      .money { position: relative; }
+      .money::before {
+        content: "$"; position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+        color: var(--faint); font-family: var(--mono); font-size: 0.95rem; pointer-events: none;
+      }
+      .money input { padding-left: 26px; }
+      .pctwrap { position: relative; }
+      .pctwrap::after {
+        content: "%"; position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+        color: var(--faint); font-family: var(--mono); font-size: 0.95rem; pointer-events: none;
+      }
+      .pctwrap input { padding-right: 28px; }
+
+      .seg { display: flex; background: var(--panel-2); border: 1px solid var(--line); border-radius: 9px; padding: 3px; gap: 3px; }
+      .seg button {
+        flex: 1; border: 0; background: transparent; color: var(--muted); font-family: var(--sans);
+        font-size: 0.88rem; font-weight: 500; border-radius: 6px; padding: 6px 8px; cursor: pointer; min-height: 2.25rem;
+      }
+      .seg button[aria-pressed="true"] { background: #232c3d; color: var(--text); }
+      .seg button.long[aria-pressed="true"] { background: var(--green-dim); color: var(--green); }
+      .seg button.short[aria-pressed="true"] { background: #3d1d1a; color: var(--red); }
+      .seg button:focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
+
+      .divider { border: 0; border-top: 1px solid var(--line-soft); margin: 18px 0; }
+      .hidden { display: none !important; }
+
+      /* ---------- results ---------- */
+      .headline { text-align: left; padding: 4px 0 2px; }
+      .headline .num {
+        font-family: var(--mono); font-weight: 700; font-size: clamp(3.4rem, 10vw, 5rem);
+        line-height: 1; color: var(--green); letter-spacing: -0.02em;
+      }
+      .headline .num.zero { color: var(--red); }
+      .headline .unit { font-size: 1.05rem; color: var(--muted); margin-top: 6px; }
+      .headline .unit b { color: var(--text); font-weight: 600; }
+      .zero-note { color: var(--red); font-size: 0.95rem; margin-top: 8px; }
+      .zero-note b { font-family: var(--mono); }
+
+      .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1px; background: var(--line-soft); border: 1px solid var(--line-soft); border-radius: 12px; overflow: hidden; margin-top: 18px; }
+      .stat { background: var(--panel-2); padding: 13px 15px; }
+      .stat .k { font-size: 0.74rem; color: var(--faint); text-transform: uppercase; letter-spacing: 0.07em; font-weight: 600; }
+      .stat .v { font-family: var(--mono); font-size: 1.22rem; font-weight: 600; margin-top: 3px; }
+      .stat .s { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+      .stat .v.hot { color: var(--amber); }
+
+      .warn {
+        display: flex; gap: 10px; align-items: flex-start; margin-top: 16px;
+        background: var(--amber-dim); border: 1px solid #5c4718; color: #f6cf7d;
+        border-radius: 10px; padding: 12px 14px; font-size: 0.9rem;
+      }
+      .warn svg { flex: none; margin-top: 1px; }
+      .warn b { font-family: var(--mono); }
+
+      .levels { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 0.92rem; }
+      .levels th, .levels td { padding: 8px 6px; text-align: right; border-bottom: 1px solid var(--line-soft); }
+      .levels th { font-family: var(--sans); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--faint); font-weight: 600; }
+      .levels th:first-child, .levels td:first-child { text-align: left; }
+      .levels tr:last-child td { border-bottom: 0; }
+      .levels .tag { font-family: var(--sans); font-size: 0.72rem; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: #232c3d; color: var(--muted); }
+      .levels .tag.stop { background: #3d1d1a; color: var(--red); }
+      .levels .tag.entry { background: var(--green-dim); color: var(--green); }
+      .pos { color: var(--green); }
+      .neg { color: var(--red); }
+
+      .scaleout { font-size: 0.94rem; color: var(--muted); }
+      .scaleout .legs { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+      .scaleout .leg {
+        background: var(--panel-2); border: 1px solid var(--line); border-radius: 9px;
+        padding: 8px 12px; font-family: var(--mono); font-size: 0.9rem; color: var(--text);
+      }
+      .scaleout .leg span { color: var(--faint); font-family: var(--sans); font-size: 0.8rem; display: block; }
+
+      table.sweep { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 0.92rem; }
+      table.sweep th, table.sweep td { padding: 8px 8px; text-align: right; border-bottom: 1px solid var(--line-soft); }
+      table.sweep th { font-family: var(--sans); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--faint); font-weight: 600; }
+      table.sweep th:first-child, table.sweep td:first-child { text-align: left; }
+      table.sweep tr.current td { background: var(--green-dim); color: var(--text); font-weight: 600; }
+      table.sweep tr.current td:first-child { border-radius: 8px 0 0 8px; }
+      table.sweep tr.current td:last-child { border-radius: 0 8px 8px 0; }
+      table.sweep tr:last-child td { border-bottom: 0; }
+      .cur-tag { font-family: var(--sans); font-size: 0.7rem; font-weight: 700; color: var(--green); text-transform: uppercase; letter-spacing: 0.06em; margin-left: 6px; }
+
+      .note { color: var(--muted); font-size: 0.88rem; }
+      .note p { margin: 0 0 8px; }
+      .note p:last-child { margin-bottom: 0; }
+      .note code { font-family: var(--mono); font-size: 0.84em; background: var(--panel-2); padding: 1px 5px; border-radius: 5px; color: var(--text); }
+
+      footer.foot { margin-top: 26px; color: var(--faint); font-size: 0.82rem; text-align: center; }
+      footer.foot a { color: var(--muted); }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <div>
+          <h1>Position Size Calculator</h1>
+          <p>Stop distance + risk budget in, exact contract count out — sized for a 50k prop eval with a $2,000 trailing drawdown, but it works for any account.</p>
+        </div>
+        <a class="companion" href="https://dylanquick.github.io/prop-eval-simulator/" target="_blank" rel="noopener">
+          <span class="dot"></span> Companion: Prop Eval Simulator <span aria-hidden="true">↗</span>
+        </a>
+      </header>
+
+      <div class="grid">
+        <!-- ============ INPUTS ============ -->
+        <div>
+          <section class="card" aria-label="Trade inputs">
+            <h2>Your trade</h2>
+
+            <div class="field">
+              <label class="flabel" for="contract">Contract</label>
+              <select id="contract">
+                <option value="2" selected>MNQ — Micro E-mini Nasdaq-100 · $2/pt</option>
+                <option value="20">NQ — E-mini Nasdaq-100 · $20/pt</option>
+                <option value="5">MES — Micro E-mini S&amp;P 500 · $5/pt</option>
+                <option value="50">ES — E-mini S&amp;P 500 · $50/pt</option>
+                <option value="5">M2K — Micro E-mini Russell 2000 · $5/pt</option>
+                <option value="50">RTY — E-mini Russell 2000 · $50/pt</option>
+                <option value="0.5">MYM — Micro E-mini Dow · $0.50/pt</option>
+                <option value="5">YM — E-mini Dow · $5/pt</option>
+                <option value="10">MGC — Micro Gold · $10/pt</option>
+                <option value="100">GC — Gold · $100/pt</option>
+                <option value="100">MCL — Micro Crude Oil · $100/pt</option>
+                <option value="1000">CL — Crude Oil · $1,000/pt</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label class="flabel" for="ptval">$ per point</label>
+              <div class="money"><input type="number" id="ptval" value="2" min="0" step="any" inputmode="decimal" /></div>
+              <p class="hint">Set by the contract above — edit it to override with a custom value.</p>
+            </div>
+
+            <div class="field">
+              <span class="flabel" id="dirlabel">Direction</span>
+              <div class="seg" role="group" aria-labelledby="dirlabel">
+                <button type="button" id="dir-long" class="long" aria-pressed="true">Long</button>
+                <button type="button" id="dir-short" class="short" aria-pressed="false">Short</button>
+              </div>
+            </div>
+
+            <hr class="divider" />
+
+            <div class="field">
+              <span class="flabel" id="stopmodelabel">Stop — how do you want to enter it?</span>
+              <div class="seg" role="group" aria-labelledby="stopmodelabel">
+                <button type="button" id="mode-dist" aria-pressed="true">Distance (points)</button>
+                <button type="button" id="mode-price" aria-pressed="false">Entry &amp; stop prices</button>
+              </div>
+            </div>
+
+            <div id="dist-fields">
+              <div class="field">
+                <label class="flabel" for="stopdist">Stop distance (points)</label>
+                <input type="number" id="stopdist" value="25" min="0" step="any" inputmode="decimal" />
+              </div>
+              <div class="field">
+                <label class="flabel" for="entry-dist">Entry price <span style="color:var(--faint); font-weight:400;">(optional — for targets)</span></label>
+                <input type="number" id="entry-dist" placeholder="e.g. 26095.75" step="any" inputmode="decimal" />
+              </div>
+            </div>
+
+            <div id="price-fields" class="hidden">
+              <div class="row2">
+                <div class="field">
+                  <label class="flabel" for="entry-price">Entry price</label>
+                  <input type="number" id="entry-price" placeholder="26095.75" step="any" inputmode="decimal" />
+                </div>
+                <div class="field">
+                  <label class="flabel" for="stop-price">Stop price</label>
+                  <input type="number" id="stop-price" placeholder="26070.75" step="any" inputmode="decimal" />
+                </div>
+              </div>
+              <p class="hint">Distance is computed from the two prices; direction follows which side the stop is on.</p>
+            </div>
+
+            <hr class="divider" />
+
+            <div class="field">
+              <span class="flabel" id="riskmodelabel">Risk budget — enter as</span>
+              <div class="seg" role="group" aria-labelledby="riskmodelabel">
+                <button type="button" id="risk-dollars" aria-pressed="true">Dollars</button>
+                <button type="button" id="risk-pct" aria-pressed="false">% of drawdown left</button>
+              </div>
+            </div>
+
+            <div class="field" id="risk-dollar-field">
+              <label class="flabel" for="risk">Risk per trade</label>
+              <div class="money"><input type="number" id="risk" value="150" min="0" step="any" inputmode="decimal" /></div>
+            </div>
+
+            <div class="field hidden" id="risk-pct-field">
+              <label class="flabel" for="riskpct">Risk per trade (% of drawdown remaining)</label>
+              <div class="pctwrap"><input type="number" id="riskpct" value="7.5" min="0" step="any" inputmode="decimal" /></div>
+              <p class="hint" id="riskpct-equiv"></p>
+            </div>
+
+            <div class="field">
+              <label class="flabel" for="fee">Fees per contract, round trip</label>
+              <div class="money"><input type="number" id="fee" value="0" min="0" step="any" inputmode="decimal" /></div>
+              <p class="hint">Counted against your risk budget. Typical micros run about <b>$1–$2</b> round trip depending on broker and exchange fees.</p>
+            </div>
+          </section>
+
+          <section class="card" aria-label="Account context">
+            <h2>Account context</h2>
+            <div class="row2">
+              <div class="field">
+                <label class="flabel" for="drawdown">Drawdown remaining</label>
+                <div class="money"><input type="number" id="drawdown" value="2000" min="0" step="any" inputmode="decimal" /></div>
+                <p class="hint">Distance from your balance to the liquidation floor.</p>
+              </div>
+              <div class="field">
+                <label class="flabel" for="acctsize">Account size</label>
+                <div class="money"><input type="number" id="acctsize" value="50000" min="0" step="any" inputmode="decimal" /></div>
+                <p class="hint">Used for risk-as-%-of-account context.</p>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- ============ RESULTS ============ -->
+        <div>
+          <section class="card" aria-label="Result">
+            <h2>Position size</h2>
+            <div class="headline">
+              <div class="num" id="out-contracts">—</div>
+              <div class="unit" id="out-unit"></div>
+              <p class="zero-note hidden" id="out-zero"></p>
+            </div>
+
+            <div class="stats">
+              <div class="stat">
+                <div class="k">Actual risk</div>
+                <div class="v" id="out-risk">—</div>
+                <div class="s" id="out-risk-sub"></div>
+              </div>
+              <div class="stat">
+                <div class="k">Exposure</div>
+                <div class="v" id="out-perpoint">—</div>
+                <div class="s">per point of movement</div>
+              </div>
+              <div class="stat">
+                <div class="k">Share of drawdown</div>
+                <div class="v" id="out-pctdd">—</div>
+                <div class="s" id="out-pctdd-sub"></div>
+              </div>
+              <div class="stat">
+                <div class="k">Losses you survive</div>
+                <div class="v" id="out-survive">—</div>
+                <div class="s">full-stop losses in a row before the drawdown is gone</div>
+              </div>
+            </div>
+
+            <div class="warn hidden" id="out-warn" role="alert">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 2.5 20h19L12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10v4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="17.2" r="1.1" fill="currentColor"/></svg>
+              <div id="out-warn-text"></div>
+            </div>
+          </section>
+
+          <section class="card hidden" id="levels-card" aria-label="Price levels">
+            <h2>Price levels</h2>
+            <table class="levels">
+              <thead>
+                <tr><th>Level</th><th>Price</th><th>Distance</th><th>P&amp;L at size</th></tr>
+              </thead>
+              <tbody id="levels-body"></tbody>
+            </table>
+            <p class="hint" style="margin-top:10px;">Targets measured in R — multiples of your stop distance. P&amp;L is net of the round-trip fees you entered.</p>
+          </section>
+
+          <section class="card hidden" id="scaleout-card" aria-label="Scale-out suggestion">
+            <h2>Scale-out idea <span style="text-transform:none; letter-spacing:0; color:var(--faint); font-weight:400;">(optional)</span></h2>
+            <div class="scaleout">
+              <div>With <b id="so-n" style="color:var(--text);"></b> contracts you have room to take profit in pieces instead of all-or-nothing:</div>
+              <div class="legs" id="so-legs"></div>
+              <div>Just one common shape — plenty of traders hold everything to a single target instead. Skip it if it doesn't fit your plan.</div>
+            </div>
+          </section>
+
+          <section class="card" aria-label="Stop distance sweep">
+            <h2>Same budget, other stop sizes</h2>
+            <table class="sweep">
+              <thead>
+                <tr><th>Stop (pts)</th><th>Contracts</th><th>Actual risk</th><th>% of drawdown</th></tr>
+              </thead>
+              <tbody id="sweep-body"></tbody>
+            </table>
+          </section>
+
+          <section class="card" aria-label="How it works">
+            <h2>How it works</h2>
+            <div class="note">
+              <p>Contracts = your risk budget ÷ (stop points × $ per point + fees per contract), <b>always rounded down</b> — so your actual risk never exceeds the budget you set. A wider stop means fewer contracts, never more dollars.</p>
+              <p>Fees are charged against the budget because a stopped-out trade loses the stop <i>plus</i> commissions. Slippage can add more on top, especially around news — treat the actual-risk number as a best case, not a guarantee.</p>
+              <p>"Losses you survive" assumes every loss is a full stop-out at exactly this size and that your drawdown floor doesn't trail up. Real drawdown rules vary by firm; check yours. Illustrative tool, not financial advice.</p>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <footer class="foot">
+        Pairs with the <a href="https://dylanquick.github.io/prop-eval-simulator/" target="_blank" rel="noopener">Prop Eval Simulator</a> — size the trade here, then check your pass odds there.
+      </footer>
+    </div>
+
+    <script>
+      (function () {
+        var $ = function (id) { return document.getElementById(id); };
+
+        var state = {
+          direction: 'long',     // 'long' | 'short'
+          stopMode: 'dist',      // 'dist' | 'price'
+          riskMode: 'dollars'    // 'dollars' | 'pct'
+        };
+
+        var els = {
+          contract: $('contract'), ptval: $('ptval'),
+          dirLong: $('dir-long'), dirShort: $('dir-short'),
+          modeDist: $('mode-dist'), modePrice: $('mode-price'),
+          distFields: $('dist-fields'), priceFields: $('price-fields'),
+          stopdist: $('stopdist'), entryDist: $('entry-dist'),
+          entryPrice: $('entry-price'), stopPrice: $('stop-price'),
+          riskDollarsBtn: $('risk-dollars'), riskPctBtn: $('risk-pct'),
+          riskDollarField: $('risk-dollar-field'), riskPctField: $('risk-pct-field'),
+          risk: $('risk'), riskpct: $('riskpct'), riskpctEquiv: $('riskpct-equiv'),
+          fee: $('fee'), drawdown: $('drawdown'), acctsize: $('acctsize'),
+          outContracts: $('out-contracts'), outUnit: $('out-unit'), outZero: $('out-zero'),
+          outRisk: $('out-risk'), outRiskSub: $('out-risk-sub'),
+          outPerPoint: $('out-perpoint'),
+          outPctDD: $('out-pctdd'), outPctDDSub: $('out-pctdd-sub'),
+          outSurvive: $('out-survive'),
+          warn: $('out-warn'), warnText: $('out-warn-text'),
+          levelsCard: $('levels-card'), levelsBody: $('levels-body'),
+          scaleoutCard: $('scaleout-card'), soN: $('so-n'), soLegs: $('so-legs'),
+          sweepBody: $('sweep-body')
+        };
+
+        function num(el, fallback) {
+          var v = parseFloat(el.value);
+          return isFinite(v) ? v : fallback;
+        }
+        function fmtMoney(v) {
+          var sign = v < 0 ? '-' : '';
+          var a = Math.abs(v);
+          var s = a >= 1000 ? a.toLocaleString('en-US', { maximumFractionDigits: a % 1 ? 2 : 0 }) : (a % 1 ? a.toFixed(2) : String(a));
+          return sign + '$' + s;
+        }
+        function fmtPrice(v) {
+          return v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+        function fmtPts(v) {
+          return (Math.round(v * 100) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 });
+        }
+        function fmtPct(v) {
+          return (Math.round(v * 10) / 10).toLocaleString('en-US', { maximumFractionDigits: 1 }) + '%';
+        }
+
+        function setPressed(btn, on) { btn.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+
+        /* ---- toggles ---- */
+        function setDirection(d) {
+          state.direction = d;
+          setPressed(els.dirLong, d === 'long');
+          setPressed(els.dirShort, d === 'short');
+          update();
+        }
+        els.dirLong.addEventListener('click', function () { setDirection('long'); });
+        els.dirShort.addEventListener('click', function () { setDirection('short'); });
+
+        function setStopMode(m) {
+          state.stopMode = m;
+          setPressed(els.modeDist, m === 'dist');
+          setPressed(els.modePrice, m === 'price');
+          els.distFields.classList.toggle('hidden', m !== 'dist');
+          els.priceFields.classList.toggle('hidden', m !== 'price');
+          update();
+        }
+        els.modeDist.addEventListener('click', function () { setStopMode('dist'); });
+        els.modePrice.addEventListener('click', function () { setStopMode('price'); });
+
+        function setRiskMode(m) {
+          state.riskMode = m;
+          setPressed(els.riskDollarsBtn, m === 'dollars');
+          setPressed(els.riskPctBtn, m === 'pct');
+          els.riskDollarField.classList.toggle('hidden', m !== 'dollars');
+          els.riskPctField.classList.toggle('hidden', m !== 'pct');
+          update();
+        }
+        els.riskDollarsBtn.addEventListener('click', function () { setRiskMode('dollars'); });
+        els.riskPctBtn.addEventListener('click', function () { setRiskMode('pct'); });
+
+        els.contract.addEventListener('change', function () {
+          els.ptval.value = els.contract.value;
+          update();
+        });
+
+        /* In price mode, direction follows the stop side. */
+        function inferDirection() {
+          if (state.stopMode !== 'price') return;
+          var e = parseFloat(els.entryPrice.value), s = parseFloat(els.stopPrice.value);
+          if (isFinite(e) && isFinite(s) && e !== s) {
+            var d = s < e ? 'long' : 'short';
+            if (d !== state.direction) {
+              state.direction = d;
+              setPressed(els.dirLong, d === 'long');
+              setPressed(els.dirShort, d === 'short');
+            }
+          }
+        }
+
+        /* ---- core math ---- */
+        function getInputs() {
+          var ptval = Math.max(0, num(els.ptval, 0));
+          var fee = Math.max(0, num(els.fee, 0));
+          var drawdown = Math.max(0, num(els.drawdown, 0));
+          var acct = Math.max(0, num(els.acctsize, 0));
+
+          var stopPts = 0, entry = NaN;
+          if (state.stopMode === 'price') {
+            var e = parseFloat(els.entryPrice.value), s = parseFloat(els.stopPrice.value);
+            if (isFinite(e) && isFinite(s)) { stopPts = Math.abs(e - s); entry = e; }
+          } else {
+            stopPts = Math.max(0, num(els.stopdist, 0));
+            var ed = parseFloat(els.entryDist.value);
+            if (isFinite(ed)) entry = ed;
+          }
+
+          var budget;
+          if (state.riskMode === 'pct') {
+            budget = Math.max(0, num(els.riskpct, 0)) / 100 * drawdown;
+          } else {
+            budget = Math.max(0, num(els.risk, 0));
+          }
+
+          return { ptval: ptval, fee: fee, drawdown: drawdown, acct: acct, stopPts: stopPts, entry: entry, budget: budget };
+        }
+
+        function sizeFor(budget, stopPts, ptval, fee) {
+          var per = stopPts * ptval + fee;
+          if (per <= 0 || budget <= 0) return { contracts: 0, perContract: per, risk: 0 };
+          var c = Math.floor(budget / per);
+          return { contracts: c, perContract: per, risk: c * per };
+        }
+
+        function update() {
+          inferDirection();
+          var inp = getInputs();
+
+          if (state.riskMode === 'pct') {
+            els.riskpctEquiv.innerHTML = 'That\'s <b>' + fmtMoney(inp.budget) + '</b> at your current drawdown remaining.';
+          }
+
+          var r = sizeFor(inp.budget, inp.stopPts, inp.ptval, inp.fee);
+          var c = r.contracts;
+
+          /* headline */
+          els.outContracts.textContent = c;
+          els.outContracts.classList.toggle('zero', c === 0);
+          var contractName = els.contract.options[els.contract.selectedIndex].text.split(' — ')[0];
+          els.outUnit.innerHTML = c === 0
+            ? 'contracts fit inside a <b>' + fmtMoney(inp.budget) + '</b> budget at this stop'
+            : '<b>' + contractName + '</b> contract' + (c === 1 ? '' : 's') + ' · ' + fmtPts(inp.stopPts) + ' pt stop · ' + state.direction;
+
+          if (c === 0) {
+            els.outZero.classList.remove('hidden');
+            if (inp.stopPts <= 0 || inp.ptval <= 0) {
+              els.outZero.innerHTML = 'Enter a stop distance and a $/point value above zero to get a size.';
+            } else if (inp.budget <= 0) {
+              els.outZero.innerHTML = 'Your risk budget is $0 — raise it to get a size.';
+            } else {
+              els.outZero.innerHTML = 'One contract at this stop risks <b>' + fmtMoney(r.perContract) + '</b>' +
+                (inp.fee > 0 ? ' (stop + fees)' : '') +
+                ' — more than your whole budget. Minimum risk budget for 1 contract: <b>' + fmtMoney(r.perContract) + '</b>. Widen the budget or narrow the stop.';
+            }
+          } else {
+            els.outZero.classList.add('hidden');
+          }
+
+          /* stats */
+          els.outRisk.textContent = fmtMoney(r.risk);
+          els.outRiskSub.textContent = 'of ' + fmtMoney(inp.budget) + ' budget' +
+            (inp.fee > 0 && c > 0 ? ' · incl. ' + fmtMoney(c * inp.fee) + ' fees' : '');
+          els.outPerPoint.textContent = fmtMoney(c * inp.ptval);
+          var pctDD = inp.drawdown > 0 ? (r.risk / inp.drawdown) * 100 : 0;
+          els.outPctDD.textContent = c === 0 ? '—' : fmtPct(pctDD);
+          els.outPctDD.classList.toggle('hot', c > 0 && pctDD > 10);
+          els.outPctDDSub.textContent = inp.acct > 0 && c > 0
+            ? fmtPct((r.risk / inp.acct) * 100) + ' of the ' + fmtMoney(inp.acct) + ' account'
+            : 'of drawdown remaining';
+          var survive = r.risk > 0 ? Math.floor(inp.drawdown / r.risk) : 0;
+          els.outSurvive.textContent = c === 0 ? '—' : String(survive);
+
+          /* warning: one loss eats >10% of the buffer */
+          if (c > 0 && inp.drawdown > 0 && pctDD > 10) {
+            els.warn.classList.remove('hidden');
+            els.warnText.innerHTML = 'One full stop-out costs <b>' + fmtPct(pctDD) + '</b> of your remaining drawdown. ' +
+              (survive <= 9
+                ? 'That\'s only <b>' + survive + '</b> losses in a row from blowing the account — a normal losing streak can do that. Most eval traders keep a single trade at or under 5–10% of the buffer.'
+                : 'That\'s a big bite per trade — most eval traders keep one trade at or under 5–10% of the buffer.');
+          } else {
+            els.warn.classList.add('hidden');
+          }
+
+          renderLevels(inp, c);
+          renderScaleout(c);
+          renderSweep(inp);
+        }
+
+        function renderLevels(inp, c) {
+          var show = isFinite(inp.entry) && inp.stopPts > 0 && c > 0;
+          els.levelsCard.classList.toggle('hidden', !show);
+          if (!show) return;
+          var dirSign = state.direction === 'long' ? 1 : -1;
+          var entry = inp.entry;
+          var stopPrice = entry - dirSign * inp.stopPts;
+          var rows = '';
+          function row(tag, cls, price, distLabel, pnl, pnlCls) {
+            return '<tr><td><span class="tag ' + cls + '">' + tag + '</span></td><td>' + fmtPrice(price) + '</td><td>' + distLabel + '</td><td class="' + pnlCls + '">' + pnl + '</td></tr>';
+          }
+          rows += row('Target 3R', '', entry + dirSign * 3 * inp.stopPts, '+' + fmtPts(3 * inp.stopPts) + ' pts', '+' + fmtMoney(3 * c * inp.stopPts * inp.ptval - c * inp.fee), 'pos');
+          rows += row('Target 2R', '', entry + dirSign * 2 * inp.stopPts, '+' + fmtPts(2 * inp.stopPts) + ' pts', '+' + fmtMoney(2 * c * inp.stopPts * inp.ptval - c * inp.fee), 'pos');
+          rows += row('Target 1.5R', '', entry + dirSign * 1.5 * inp.stopPts, '+' + fmtPts(1.5 * inp.stopPts) + ' pts', '+' + fmtMoney(1.5 * c * inp.stopPts * inp.ptval - c * inp.fee), 'pos');
+          rows += row('Target 1R', '', entry + dirSign * inp.stopPts, '+' + fmtPts(inp.stopPts) + ' pts', '+' + fmtMoney(c * inp.stopPts * inp.ptval - c * inp.fee), 'pos');
+          rows += row('Entry', 'entry', entry, '—', '—', '');
+          rows += row('Stop', 'stop', stopPrice, '−' + fmtPts(inp.stopPts) + ' pts', '−' + fmtMoney(c * inp.stopPts * inp.ptval + c * inp.fee), 'neg');
+          els.levelsBody.innerHTML = rows;
+        }
+
+        function renderScaleout(c) {
+          var show = c >= 3;
+          els.scaleoutCard.classList.toggle('hidden', !show);
+          if (!show) return;
+          var a = Math.floor(c / 3), b = Math.floor(c / 3), runner = c - a - b;
+          els.soN.textContent = c;
+          els.soLegs.innerHTML =
+            '<div class="leg"><span>At 1R — take off</span>' + a + ' contract' + (a === 1 ? '' : 's') + '</div>' +
+            '<div class="leg"><span>At 2R — take off</span>' + b + ' contract' + (b === 1 ? '' : 's') + '</div>' +
+            '<div class="leg"><span>Runner — stop to breakeven, let it work toward 3R+</span>' + runner + ' contract' + (runner === 1 ? '' : 's') + '</div>';
+        }
+
+        function renderSweep(inp) {
+          var distances = [10, 15, 20, 25, 30, 40, 50];
+          var current = inp.stopPts;
+          var nearest = distances[0], nd = Infinity;
+          distances.forEach(function (d) { var diff = Math.abs(d - current); if (diff < nd) { nd = diff; nearest = d; } });
+          var html = '';
+          distances.forEach(function (d) {
+            var r = sizeFor(inp.budget, d, inp.ptval, inp.fee);
+            var isCur = d === nearest && current > 0;
+            var pct = inp.drawdown > 0 && r.contracts > 0 ? fmtPct((r.risk / inp.drawdown) * 100) : '—';
+            html += '<tr' + (isCur ? ' class="current"' : '') + '><td>' + d + ' pts' + (isCur ? '<span class="cur-tag">yours</span>' : '') + '</td><td>' +
+              r.contracts + '</td><td>' + (r.contracts > 0 ? fmtMoney(r.risk) : '—') + '</td><td>' + pct + '</td></tr>';
+          });
+          els.sweepBody.innerHTML = html;
+        }
+
+        /* live updates */
+        var inputs = document.querySelectorAll('input, select');
+        for (var i = 0; i < inputs.length; i++) {
+          inputs[i].addEventListener('input', update);
+          inputs[i].addEventListener('change', update);
+        }
+        update();
+      })();
+    </script>
+  </body>
+</html>
